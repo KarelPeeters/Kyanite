@@ -154,6 +154,27 @@ impl ParseCallbacks for CustomParseCallBacks {
     fn include_file(&self, filename: &str) {
         bindgen::CargoCallbacks::new().include_file(filename)
     }
+
+    /// Rustdoc interprets markdown code blocks indented by four or more spaces as
+    /// Rust doctests, and tries to compile them. The cuda headers contain lots of
+    /// indented documentation, so escape the indentation to stop rustdoc from
+    /// picking it up as (failing) doctests.
+    fn process_comment(&self, comment: &str) -> Option<String> {
+        Some(
+            comment
+                .lines()
+                .map(|line| {
+                    let indent = line.len() - line.trim_start_matches(' ').len();
+                    if indent >= 4 {
+                        format!("{}{}", "&nbsp;".repeat(indent), &line[indent..])
+                    } else {
+                        line.to_owned()
+                    }
+                })
+                .collect::<Vec<_>>()
+                .join("\n"),
+        )
+    }
 }
 
 fn main() {
