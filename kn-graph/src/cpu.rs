@@ -269,7 +269,8 @@ fn try_run_cpu_operation(
                             .into_shared()
                             .insert_axis(Axis(axis))
                     })
-                    .reshape(output_shape_dyn)
+                    .into_shape_clone(output_shape_dyn)
+                    .unwrap()
             })
         }
     };
@@ -400,20 +401,20 @@ pub fn convolution<T: IntoDScalar>(details: ConvDetails, input: ArrayView4<T>, k
         }
 
         input_matrix
-            .into_shape((batch_size * output_h * output_w, input_channels * kernel_h * kernel_w))
+            .into_shape_with_order((batch_size * output_h * output_w, input_channels * kernel_h * kernel_w))
             .unwrap()
     };
 
     let kernel_permuted = kernel.permuted_axes([1, 2, 3, 0]);
     let kernel_matrix = kernel_permuted
         .as_standard_layout()
-        .into_shape((input_channels * kernel_h * kernel_w, output_channels))
+        .into_shape_with_order((input_channels * kernel_h * kernel_w, output_channels))
         .unwrap();
 
     let result_matrix = input_matrix.dot(&kernel_matrix);
 
     let result = result_matrix
-        .into_shape((batch_size, output_h, output_w, output_channels))
+        .into_shape_with_order((batch_size, output_h, output_w, output_channels))
         .unwrap()
         .permuted_axes([0, 3, 1, 2]);
 

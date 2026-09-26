@@ -109,8 +109,8 @@ pub fn visualize_graph_activations(
         let size = data.len();
 
         let data: Tensor4 = match data.ndim() {
-            1 => data.reshape((batch_size, 1, 1, 1)),
-            2 => data.reshape((batch_size, 1, 1, size / batch_size)),
+            1 => data.into_shape_clone((batch_size, 1, 1, 1)).unwrap(),
+            2 => data.into_shape_clone((batch_size, 1, 1, size / batch_size)).unwrap(),
             3 => data.insert_axis(Axis(1)).into_dimensionality().unwrap(),
             4 => data.into_dimensionality().unwrap(),
             _ => {
@@ -120,7 +120,8 @@ pub fn visualize_graph_activations(
         };
 
         let data = if matches!(data.dim(), (_, _, 1, 1)) {
-            data.reshape((batch_size, 1, 1, data.dim().1))
+            let width = data.dim().1;
+            data.into_shape_clone((batch_size, 1, 1, width)).unwrap()
         } else {
             data
         };

@@ -401,7 +401,7 @@ fn visit_node(
             match input {
                 &OnnxValue::Value(input) => OnnxValue::Value(graph.view(input, new_shape)),
                 OnnxValue::Size(input) => {
-                    OnnxValue::new_size(input.reshape(new_shape.unwrap_fixed("size shape").dims), graph)
+                    OnnxValue::new_size(input.clone().into_shape_clone(new_shape.unwrap_fixed("size shape").dims).unwrap(), graph)
                 }
             }
         }
@@ -634,7 +634,7 @@ fn visit_node(
             match input {
                 &OnnxValue::Value(input) => OnnxValue::Value(graph.view(input, output_shape)),
                 OnnxValue::Size(input) => {
-                    let result = input.reshape(output_shape.unwrap_fixed("reshape shape").dims.clone());
+                    let result = input.clone().into_shape_clone(output_shape.unwrap_fixed("reshape shape").dims.clone()).unwrap();
                     OnnxValue::new_size(result, graph)
                 }
             }
@@ -698,7 +698,7 @@ fn visit_node(
                 &OnnxValue::Value(input) => OnnxValue::Value(graph.view(input, output_shape)),
                 OnnxValue::Size(input) => {
                     let result_shape = output_shape.unwrap_fixed("unsqueeze shape").dims;
-                    let result = input.reshape(result_shape);
+                    let result = input.clone().into_shape_clone(result_shape).unwrap();
                     OnnxValue::new_size(result, graph)
                 }
             }
@@ -770,7 +770,7 @@ fn visit_node(
                     let result_flat = cpu_gather(input, axis, indices_flat);
                     let mut result_shape = input.shape().to_owned();
                     result_shape.splice(axis..axis + 1, indices.shape().iter().copied());
-                    let result = result_flat.reshape(result_shape);
+                    let result = result_flat.into_shape_clone(result_shape).unwrap();
 
                     OnnxValue::new_size(result, graph)
                 }

@@ -1,7 +1,7 @@
 use decorum::Total;
 use itertools::Itertools;
 use rand::rngs::StdRng;
-use rand::{Rng, RngExt, SeedableRng};
+use rand::{RngExt, SeedableRng};
 
 use kn_graph::dtype::{DTensor, DType};
 use kn_graph::graph::{BinaryOp, Graph, Operation, ReduceOp, SliceRange, UnaryOp, Value};
@@ -598,7 +598,7 @@ fn affine_padding() {
 
     let filter = graph.constant::<f32>(
         Shape::fixed(filter_data.shape()),
-        filter_data.unwrap_f32().unwrap().to_owned().into_raw_vec(),
+        filter_data.unwrap_f32().unwrap().to_owned().into_raw_vec_and_offset().0,
     );
     let bias_0 = graph.constant::<f32>(shape![1, 3, 1, 1], linspace_vec(3));
     let bias_1 = graph.constant::<f32>(shape![1, 5, 1, 1], linspace_vec(5));

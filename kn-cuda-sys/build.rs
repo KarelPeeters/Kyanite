@@ -3,7 +3,7 @@ use std::fmt::Debug;
 use std::path::PathBuf;
 
 use bindgen::callbacks::{MacroParsingBehavior, ParseCallbacks};
-use bindgen::{Builder, CargoCallbacks, EnumVariation};
+use bindgen::{Builder, EnumVariation};
 
 struct PlatformSpecific {
     fallback_paths: Vec<PathBuf>,
@@ -152,7 +152,7 @@ impl ParseCallbacks for CustomParseCallBacks {
 
     // redirect to normal handler
     fn include_file(&self, filename: &str) {
-        CargoCallbacks.include_file(filename)
+        bindgen::CargoCallbacks::new().include_file(filename)
     }
 }
 
