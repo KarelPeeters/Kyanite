@@ -206,9 +206,11 @@ impl<P> Step<P> {
                     f(Operand::new_real_inout(&c.ptr))?;
                 }
             }
-            Step::ScalarOp(ScalarOpArgs { kernel: _, operands, operand_kinds }) => {
-                zip_eq(operands, operand_kinds).try_for_each(|(op, &kind)| f(Operand { value: op.ptr(), kind }))?
-            }
+            Step::ScalarOp(ScalarOpArgs {
+                kernel: _,
+                operands,
+                operand_kinds,
+            }) => zip_eq(operands, operand_kinds).try_for_each(|(op, &kind)| f(Operand { value: op.ptr(), kind }))?,
             Step::ReduceOp(ReduceOpArgs {
                 kernel: _,
                 input,
@@ -358,7 +360,11 @@ impl Step<DevicePtr> {
 
 impl ScalarOpArgs<DevicePtr> {
     pub unsafe fn run(&self, stream: &CudaStream) {
-        let ScalarOpArgs { kernel, operands, operand_kinds: _ } = self;
+        let ScalarOpArgs {
+            kernel,
+            operands,
+            operand_kinds: _,
+        } = self;
         kernel.run(stream, operands);
     }
 }

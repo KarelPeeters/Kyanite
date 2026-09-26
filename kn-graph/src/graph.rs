@@ -492,7 +492,9 @@ impl Graph {
 
         match info.operation {
             Operation::Input { .. } => None,
-            Operation::Constant { tensor: WrapDebug(ref tensor) } => dispatch_dtensor!(tensor, |_T, _f, tensor| {
+            Operation::Constant {
+                tensor: WrapDebug(ref tensor),
+            } => dispatch_dtensor!(tensor, |_T, _f, tensor| {
                 let &e = tensor.iter().next()?;
                 tensor.iter().all(|&d| d == e).then(|| e.to_dscalar())
             }),
@@ -592,7 +594,13 @@ impl Graph {
     #[must_use]
     pub fn constant_tensor(&mut self, tensor: DTensor) -> Value {
         let shape = Shape::fixed(tensor.shape());
-        self.push(shape, tensor.dtype(), Operation::Constant { tensor: WrapDebug(tensor) })
+        self.push(
+            shape,
+            tensor.dtype(),
+            Operation::Constant {
+                tensor: WrapDebug(tensor),
+            },
+        )
     }
 
     #[must_use]
@@ -959,17 +967,24 @@ impl Graph {
         let (input_shape, dtype) = self.shape_dtype(input);
         let (pad_value_shape, pad_value_dtype) = self.shape_dtype(pad_value);
 
-        assert_eq!(input_shape.rank(), pad_amount.len(), "Padding length must match input rank");
+        assert_eq!(
+            input_shape.rank(),
+            pad_amount.len(),
+            "Padding length must match input rank"
+        );
         assert_eq!(dtype, pad_value_dtype, "Padding value dtype must match input dtype");
         assert_eq!(pad_value_shape, &Shape::SCALAR, "Padding value must be scalar");
 
         // implemented using a bunch of concatenations
-        pad_amount.iter().enumerate().fold(input, |curr, (i, &(before, after))| {
-            let curr_shape = self[curr].shape.clone();
-            let before = self.broadcast(pad_value, curr_shape.replace(i, shape![before]));
-            let after = self.broadcast(pad_value, curr_shape.replace(i, shape![after]));
-            self.concat(vec![before, curr, after], i, None, None)
-        })
+        pad_amount
+            .iter()
+            .enumerate()
+            .fold(input, |curr, (i, &(before, after))| {
+                let curr_shape = self[curr].shape.clone();
+                let before = self.broadcast(pad_value, curr_shape.replace(i, shape![before]));
+                let after = self.broadcast(pad_value, curr_shape.replace(i, shape![after]));
+                self.concat(vec![before, curr, after], i, None, None)
+            })
     }
 
     /// Apply 2D convolution.

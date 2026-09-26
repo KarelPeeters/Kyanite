@@ -1,16 +1,16 @@
 use std::fmt::{Debug, Display, Formatter};
 use std::time::Instant;
 
-use bytemuck::{cast_slice, Pod};
 use bytemuck::checked::cast_slice_mut;
+use bytemuck::{cast_slice, Pod};
 use itertools::{multizip, zip_eq};
 
 use kn_cuda_sys::wrapper::handle::{CublasHandle, CudaDevice, CudaStream, CudnnHandle};
 use kn_cuda_sys::wrapper::mem::device::DevicePtr;
 use kn_cuda_sys::wrapper::mem::pinned::PinnedMem;
-use kn_graph::{dispatch_dtensor, dispatch_dtype};
 use kn_graph::dtype::{DBool, DTensor, Tensor};
 use kn_graph::graph::Graph;
+use kn_graph::{dispatch_dtensor, dispatch_dtype};
 
 use crate::device_tensor::DeviceTensor;
 use crate::planner::{MemoryUsage, Plan, Planner};

@@ -1,5 +1,5 @@
 use bytemuck::cast_slice_mut;
-use itertools::{enumerate, Itertools, zip_eq};
+use itertools::{enumerate, zip_eq, Itertools};
 
 use kn_cuda_sys::wrapper::handle::CudaDevice;
 use kn_graph::dispatch_dtensor_pair;

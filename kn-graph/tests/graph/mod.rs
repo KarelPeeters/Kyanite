@@ -2,9 +2,9 @@ use itertools::Itertools;
 
 use kn_graph::graph::Graph;
 use kn_graph::shape;
-use kn_graph::shape::{ConcreteShape, Shape, Size};
 use kn_graph::shape::infer_batch_size;
 use kn_graph::shape::ShapeMismatch;
+use kn_graph::shape::{ConcreteShape, Shape, Size};
 
 #[test]
 fn dedup_const() {

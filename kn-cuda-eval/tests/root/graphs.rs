@@ -1,7 +1,7 @@
 use decorum::Total;
 use itertools::Itertools;
-use rand::{Rng, RngExt, SeedableRng};
 use rand::rngs::StdRng;
+use rand::{Rng, RngExt, SeedableRng};
 
 use kn_graph::dtype::{DTensor, DType};
 use kn_graph::graph::{BinaryOp, Graph, Operation, ReduceOp, SliceRange, UnaryOp, Value};

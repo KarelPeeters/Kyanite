@@ -211,7 +211,9 @@ fn apply_fused_conv(
         }
     }
 
-    let bias_after_shaped = after.bias.map(|bias| bias.into_shape((1, details.output_channels, 1, 1)).unwrap());
+    let bias_after_shaped = after
+        .bias
+        .map(|bias| bias.into_shape((1, details.output_channels, 1, 1)).unwrap());
 
     // try to pull input bias through
     match pull_bias_through_conv(settings, details, before.bias, &total_filter) {
@@ -294,14 +296,11 @@ fn pull_bias_through_conv(
         // the bias will be the same for each output (x,y), so we can keep a single bias vector
         let before_shaped = before.reshape((1, details.input_channels, 1, 1));
 
-        let result = Array4::from_shape_fn(
-            (1, details.output_channels, 1, 1),
-            |(_, k, _, _)| {
-                (0..details.input_channels)
-                    .map(|c| filter.slice(s![k, c, .., ..]).sum() * before_shaped[(0, c, 0, 0)])
-                    .sum()
-            },
-        );
+        let result = Array4::from_shape_fn((1, details.output_channels, 1, 1), |(_, k, _, _)| {
+            (0..details.input_channels)
+                .map(|c| filter.slice(s![k, c, .., ..]).sum() * before_shaped[(0, c, 0, 0)])
+                .sum()
+        });
         Ok(Some(result.into_shared()))
     } else if settings.force_bias_through_conv {
         // the bias will be different for the edges, so it needs to be full-sized

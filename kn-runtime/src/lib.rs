@@ -76,9 +76,14 @@ pub enum Device {
 /// * For a GPU this is a fully planned and memory allocated execution plan.
 #[derive(Debug)]
 pub enum PreparedGraph {
-    CPU { graph: Graph, batch_size: usize },
+    CPU {
+        graph: Graph,
+        batch_size: usize,
+    },
     #[cfg(feature = "cuda")]
-    Cuda { executor: CudaExecutor },
+    Cuda {
+        executor: CudaExecutor,
+    },
 }
 
 impl Device {

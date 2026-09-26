@@ -95,7 +95,7 @@ impl DeviceTensor {
         ScalarOpArgs {
             kernel,
             operands: vec![self.clone(), other.clone()],
-            operand_kinds: vec![OperandKind::Out, OperandKind::In]
+            operand_kinds: vec![OperandKind::Out, OperandKind::In],
         }
     }
 

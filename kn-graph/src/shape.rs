@@ -366,8 +366,8 @@ pub fn infer_batch_size(expected: &[Shape], actual: &[ConcreteShape]) -> Result<
 
 /// Same as [infer_batch_size], except for individual dimensions.
 pub fn infer_batch_size_dims(
-    expected: impl IntoIterator<Item=Size>,
-    actuals: impl IntoIterator<Item=usize>,
+    expected: impl IntoIterator<Item = Size>,
+    actuals: impl IntoIterator<Item = usize>,
 ) -> Result<Option<usize>, ShapeMismatch> {
     let mut shapes = expected.into_iter();
     let mut actuals = actuals.into_iter();

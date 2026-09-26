@@ -11,12 +11,12 @@ use crate::shape::Size;
 pub mod external_data;
 mod inputs;
 mod load;
+mod loader;
 #[allow(warnings)]
 mod proto;
 pub mod result;
 mod store;
 mod typed_value;
-mod loader;
 
 /// Load an [ONNX](https://github.com/onnx/onnx/blob/main/docs/IR.md) file from the given path.
 ///

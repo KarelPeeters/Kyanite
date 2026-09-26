@@ -47,19 +47,20 @@ impl PyGraph {
 
     fn infer_batch_size<'py>(&self, inputs: Vec<Bound<'py, PyUntypedArray>>) -> PyResult<Option<usize>> {
         let expected = self.inner.input_shapes();
-        let actual = inputs.iter().map(|a| ConcreteShape::new(a.shape().to_owned())).collect_vec();
+        let actual = inputs
+            .iter()
+            .map(|a| ConcreteShape::new(a.shape().to_owned()))
+            .collect_vec();
 
         infer_batch_size(&expected, &actual)
             .map_err(|e| PyRuntimeError::new_err(format!("Could not infer batch size: {:?}", e)))
     }
 
     fn prepare(&self, device: &str, batch_size: usize) -> PyResult<PyPrepared> {
-        let device = parse_device(device).map_err(|err| {
-            match err {
-                DeviceError::InvalidString => PyTypeError::new_err(format!("Invalid device string: '{}'", device)),
-                DeviceError::NoCudaDevice => PyRuntimeError::new_err("No CUDA device found"),
-                DeviceError::InvalidCudaIndex => PyRuntimeError::new_err("Invalid CUDA device index"),
-            }
+        let device = parse_device(device).map_err(|err| match err {
+            DeviceError::InvalidString => PyTypeError::new_err(format!("Invalid device string: '{}'", device)),
+            DeviceError::NoCudaDevice => PyRuntimeError::new_err("No CUDA device found"),
+            DeviceError::InvalidCudaIndex => PyRuntimeError::new_err("Invalid CUDA device index"),
         })?;
 
         let inner = device.prepare(self.inner.clone(), batch_size);
@@ -117,7 +118,10 @@ fn array_to_tensor(py: Python, array: &Bound<'_, PyUntypedArray>) -> Result<DTen
         return Ok(DTensor::Bool(owned.into_shared()));
     }
 
-    Err(PyTypeError::new_err(format!("Unsupported dtype {:?} for input tensor", array.dtype())))
+    Err(PyTypeError::new_err(format!(
+        "Unsupported dtype {:?} for input tensor",
+        array.dtype()
+    )))
 }
 
 fn tensor_to_array(py: Python, tensor: DTensor) -> Bound<PyUntypedArray> {

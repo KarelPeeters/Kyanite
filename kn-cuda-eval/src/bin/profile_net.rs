@@ -69,11 +69,20 @@ fn main() {
     let loaded_graph = load_graph_from_onnx_path(abs_path, true).unwrap();
 
     let any_input_no_batch = loaded_graph.inputs().iter().any(|&input| {
-        let batch_count = loaded_graph[input].shape.dims.iter().filter(|&&d| d == Size::BATCH).count();
+        let batch_count = loaded_graph[input]
+            .shape
+            .dims
+            .iter()
+            .filter(|&&d| d == Size::BATCH)
+            .count();
         batch_count != 1
     });
     if any_input_no_batch {
-        let input_shapes = loaded_graph.inputs().iter().map(|&input| &loaded_graph[input].shape).collect_vec();
+        let input_shapes = loaded_graph
+            .inputs()
+            .iter()
+            .map(|&input| &loaded_graph[input].shape)
+            .collect_vec();
         warn("Warning: graph has inputs without exactly one batch dimension. This messes up the evals/s stats.");
         warn(&format!("    input shapes: {:?}", input_shapes));
     }

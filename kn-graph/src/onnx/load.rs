@@ -40,7 +40,11 @@ pub enum OnnxDimValue {
 }
 
 // we use &dyn to avoid duplicate codegen of this large and non-critical function
-pub fn graph_from_onnx_bytes(buf: &[u8], external: &mut dyn ExternalDataLoader, input_shaper: &InputShaper) -> OnnxResult<Graph> {
+pub fn graph_from_onnx_bytes(
+    buf: &[u8],
+    external: &mut dyn ExternalDataLoader,
+    input_shaper: &InputShaper,
+) -> OnnxResult<Graph> {
     let model = load_model_proto(buf);
     let model_graph = model.graph.as_ref().unwrap_proto("model.graph")?;
 
@@ -106,7 +110,13 @@ pub fn graph_from_onnx_bytes(buf: &[u8], external: &mut dyn ExternalDataLoader, 
 
         // actually define the result values
         let output_names = &node_proto.output;
-        assert_eq!(output_names.len(), values.len(), "Expected {:?} outputs, got {}", output_names, values.len());
+        assert_eq!(
+            output_names.len(),
+            values.len(),
+            "Expected {:?} outputs, got {}",
+            output_names,
+            values.len()
+        );
         for (name, value) in zip_eq(output_names, values) {
             nodes.define(name, value);
         }
@@ -139,9 +149,11 @@ fn visit_node(
             let groups = attrs.maybe_take_int("group")?.unwrap_or(1);
             let kernel_shape = attrs.take_ints("kernel_shape")?;
             let conv_rank = kernel_shape.len();
-            let strides = attrs.maybe_take_ints("strides")?
+            let strides = attrs
+                .maybe_take_ints("strides")?
                 .map_or(vec![1; conv_rank], |strides| strides.to_vec());
-            let dilations = attrs.maybe_take_ints("dilations")?
+            let dilations = attrs
+                .maybe_take_ints("dilations")?
                 .map_or(vec![1; conv_rank], |strides| strides.to_vec());
 
             let auto_pad = attrs.maybe_take_string("auto_pad")?;
@@ -163,7 +175,7 @@ fn visit_node(
                     // no padding
                     vec![0; strides.len()]
                 }
-                Some(auto_pad) => return Err(OnnxError::InvalidAutoPadValue(node.to_owned(), auto_pad.to_owned()))
+                Some(auto_pad) => return Err(OnnxError::InvalidAutoPadValue(node.to_owned(), auto_pad.to_owned())),
             };
 
             let filter_shape = graph[filter]
@@ -256,7 +268,8 @@ fn visit_node(
 
             OnnxValue::Value(result)
         }
-        "Abs" | "Neg" | "Sin" | "Cos" | "Exp" | "Log" | "Sqrt" | "Sigmoid" | "Relu" | "Tanh" | "Erf" | "Mish" | "Softplus" => {
+        "Abs" | "Neg" | "Sin" | "Cos" | "Exp" | "Log" | "Sqrt" | "Sigmoid" | "Relu" | "Tanh" | "Erf" | "Mish"
+        | "Softplus" => {
             let input = inputs.required(0)?.unwrap_value().unwrap();
 
             let result = match node.op_type {
@@ -523,7 +536,7 @@ fn visit_node(
                     let bias_broadcast = graph.view(bias, broadcast_shape);
 
                     (input, 2, epsilon, Some((scale_broadcast, bias_broadcast)))
-                },
+                }
                 "LayerNormalization" => {
                     let input = inputs.required(0)?.unwrap_value().unwrap();
                     let scale = inputs.required(1)?.unwrap_value().unwrap();
@@ -538,8 +551,8 @@ fn visit_node(
                     let axis = abs_axis(axis, graph[input].shape.rank());
 
                     (input, axis, epsilon, Some((scale_broadcast, bias_broadcast)))
-                },
-                _ => unreachable!("missing {:?}", node.op_type)
+                }
+                _ => unreachable!("missing {:?}", node.op_type),
             };
 
             let shape = graph[input].shape.clone();
@@ -888,25 +901,28 @@ fn visit_node(
                     let len_first = len.div_ceil(num_outputs);
                     vec![SliceRange::simple(0, len_first), SliceRange::simple(len_first, len)]
                 }
-                Some(split) => {
-                    split.unwrap_fixed("split lengths").dims.iter()
-                        .scan(0, |a, s| {
-                            let start = *a;
-                            let end = start + s;
-                            *a = end;
-                            Some(SliceRange::simple(start, end))
-                        })
-                        .collect_vec()
-                }
+                Some(split) => split
+                    .unwrap_fixed("split lengths")
+                    .dims
+                    .iter()
+                    .scan(0, |a, s| {
+                        let start = *a;
+                        let end = start + s;
+                        *a = end;
+                        Some(SliceRange::simple(start, end))
+                    })
+                    .collect_vec(),
             };
 
             let result = match input {
-                &OnnxValue::Value(input) => {
-                    ranges.iter().map(|&r| OnnxValue::Value(graph.slice(input, axis, r))).collect_vec()
-                }
-                OnnxValue::Size(input) => {
-                    ranges.iter().map(|&r| OnnxValue::new_size(cpu_slice(input, axis, r), graph)).collect_vec()
-                }
+                &OnnxValue::Value(input) => ranges
+                    .iter()
+                    .map(|&r| OnnxValue::Value(graph.slice(input, axis, r)))
+                    .collect_vec(),
+                OnnxValue::Size(input) => ranges
+                    .iter()
+                    .map(|&r| OnnxValue::new_size(cpu_slice(input, axis, r), graph))
+                    .collect_vec(),
             };
 
             return Ok(result);
@@ -1039,7 +1055,10 @@ fn visit_node(
 
             assert_eq!(strides, kernel_shape, "Real strides not supported yet");
             assert_eq!(pads, &vec![0; pads.len()], "Padding not supported yet");
-            assert!(matches!(auto_pad, None | Some("NOTSET")), "Auto padding not supported yet");
+            assert!(
+                matches!(auto_pad, None | Some("NOTSET")),
+                "Auto padding not supported yet"
+            );
 
             // max pool the last N dimensions:
             // split each pooled axis into (input_size/kernel_size, kernel_size), then max pool over all kernel sizes
@@ -1062,9 +1081,7 @@ fn visit_node(
 
                 let div_rem = input_size.div_rem(kernel_size);
                 let (left, pad, slice) = match div_rem {
-                    DivResult::Exact(left) => {
-                        (left, (0, 0), None)
-                    }
+                    DivResult::Exact(left) => (left, (0, 0), None),
                     DivResult::Remainder(rem) => {
                         if ceil_mode {
                             let pad = kernel_size - rem;
@@ -1076,9 +1093,13 @@ fn visit_node(
                             let slice = SliceRange::new(0, end, 1);
                             (left, (0, 0), Some(slice))
                         }
-                    },
+                    }
                     DivResult::Impossible => {
-                        return Err(OnnxError::NonDividingPooling(node.to_owned(), raw_input_shape.clone(), kernel_shape.to_vec()));
+                        return Err(OnnxError::NonDividingPooling(
+                            node.to_owned(),
+                            raw_input_shape.clone(),
+                            kernel_shape.to_vec(),
+                        ));
                     }
                 };
 
@@ -1095,13 +1116,16 @@ fn visit_node(
             // add to graph
             let pad_value = graph.scalar_dyn(pad_value);
             let padded = graph.pad(input, &pad_amounts, pad_value);
-            let sliced = slices.iter().enumerate().fold(padded, |a, (i, &s)| {
-                if let Some(s) = s {
-                    graph.slice(a, i, s)
-                } else {
-                    a
-                }
-            });
+            let sliced = slices.iter().enumerate().fold(
+                padded,
+                |a, (i, &s)| {
+                    if let Some(s) = s {
+                        graph.slice(a, i, s)
+                    } else {
+                        a
+                    }
+                },
+            );
             let reshaped = graph.view(sliced, reshape);
             let result = graph.reduce(reshaped, pooled_dims, op);
 
@@ -1198,7 +1222,15 @@ fn visit_node(
     Ok(vec![result_single])
 }
 
-fn calculate_auto_padding(graph: &Graph, conv_rank: usize, input: Value, filter: Value, strides: &[i64], dilations: &[i64], up: bool) -> OnnxResult<Vec<i64>> {
+fn calculate_auto_padding(
+    graph: &Graph,
+    conv_rank: usize,
+    input: Value,
+    filter: Value,
+    strides: &[i64],
+    dilations: &[i64],
+    up: bool,
+) -> OnnxResult<Vec<i64>> {
     let (_, input_spatial_dims) = graph[input].shape.split(2);
     let input_spatial_dims = input_spatial_dims.unwrap_fixed("conv input spatial dims");
 
@@ -1207,7 +1239,13 @@ fn calculate_auto_padding(graph: &Graph, conv_rank: usize, input: Value, filter:
 
     let mut result = vec![];
     for i in 0..conv_rank {
-        let (low, high) = split_padding(input_spatial_dims.dims[i] as i64, filter_spatial_dims.dims[i] as i64, strides[i], dilations[i], up);
+        let (low, high) = split_padding(
+            input_spatial_dims.dims[i] as i64,
+            filter_spatial_dims.dims[i] as i64,
+            strides[i],
+            dilations[i],
+            up,
+        );
         result.push(low);
         result.push(high);
     }
@@ -1333,7 +1371,12 @@ fn define_tensor_data(
     Ok(value)
 }
 
-fn resolve_tensor_type(ty: &TypeProto, name: &str, index: usize, input_shaper: &InputShaper) -> OnnxResult<(Shape, DType)> {
+fn resolve_tensor_type(
+    ty: &TypeProto,
+    name: &str,
+    index: usize,
+    input_shaper: &InputShaper,
+) -> OnnxResult<(Shape, DType)> {
     let value = ty.value.as_ref().expect("Value doesn't have type set");
     let result = match value {
         ProtoTypeValue::TensorType(tensor) => {
@@ -1352,7 +1395,8 @@ fn resolve_tensor_type(ty: &TypeProto, name: &str, index: usize, input_shaper: &
                 })
                 .collect_vec();
 
-            let shape = input_shaper(&dims, name, index).ok_or_else(|| OnnxError::FailedToShapeInput(dims, name.to_owned(), index))?;
+            let shape = input_shaper(&dims, name, index)
+                .ok_or_else(|| OnnxError::FailedToShapeInput(dims, name.to_owned(), index))?;
 
             (shape, dtype)
         }

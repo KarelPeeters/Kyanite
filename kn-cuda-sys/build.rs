@@ -85,7 +85,12 @@ fn link_cuda() -> Vec<PathBuf> {
         }
         Ok(path) => {
             println!("Using {}={:?}", CUDNN_PATH_VAR, path);
-            assert!(std::env::var_os(CUDA_PATH_VAR).is_some(), "Cannot use {} without {}", CUDNN_PATH_VAR, CUDA_PATH_VAR);
+            assert!(
+                std::env::var_os(CUDA_PATH_VAR).is_some(),
+                "Cannot use {} without {}",
+                CUDNN_PATH_VAR,
+                CUDA_PATH_VAR
+            );
 
             let path = PathBuf::from(path);
             if !path.exists() {
@@ -98,10 +103,7 @@ fn link_cuda() -> Vec<PathBuf> {
     // link dirs
     for path in &base_dirs {
         for suffix in &platform.suffixes_link {
-            println!(
-                "cargo:rustc-link-search=native={}",
-                path.join(suffix).to_str().unwrap()
-            );
+            println!("cargo:rustc-link-search=native={}", path.join(suffix).to_str().unwrap());
         }
     }
 
