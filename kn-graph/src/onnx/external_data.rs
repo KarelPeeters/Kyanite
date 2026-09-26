@@ -1,6 +1,6 @@
 use crate::onnx::result::{OnnxError, OnnxResult, ToOnnxLoadResult};
 use itertools::Itertools;
-use rand::Rng;
+use rand::{Rng, RngExt};
 use std::fs::File;
 use std::io::{Read, Seek, SeekFrom};
 use std::path::{Component, Path, PathBuf};
@@ -35,7 +35,7 @@ impl ExternalDataLoader for NoExternalData {
 
 impl<R: Rng> ExternalDataLoader for DummyExternalData<R> {
     fn load_external_data(&mut self, _: &Path, _: usize, _: Option<usize>, length_guess: usize) -> OnnxResult<Vec<u8>> {
-        Ok((0..length_guess).map(|_| self.0.gen()).collect_vec())
+        Ok((0..length_guess).map(|_| self.0.random()).collect_vec())
     }
 }
 

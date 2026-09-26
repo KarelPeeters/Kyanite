@@ -35,26 +35,26 @@ kn-cuda-eval = { path = "kn-cuda-eval", version = "0.7.3" }
 kn-runtime = { path = "kn-runtime", version = "0.7.3" }
 
 # crates.io dependencies
-# TODO update once https://github.com/rust-lang/rust-bindgen/issues/2712 is fixed
-bindgen = "0.68.1"
-bytemuck = "1.14.0"
-byteorder = "1.4.3"
-cc = "1.0.83"
-clap = { version = "4.4.4", features = ["derive"] }
-criterion = "0.5.1"
-decorum = { version = "0.3.1", default-features = false, features = ["std"] }
-image = { version = "0.24.7", default-features = false, features = ["png"] }
-indexmap = "2.0.0"
-internal-iterator = "0.2.1"
-itertools = "0.12.0"
-lazy_static = "1.4.0"
-ndarray = "0.15.6"
-num-traits = "0.2.16"
-numpy = "0.20.0"
-palette = { version = "0.7.3", default-features = false, features = ["std"] }
-prost = "0.12.1"
-prost-build = "0.12.1"
-pyo3 = "0.20.0"
-rand = "0.8.5"
-rand_distr = "0.4.3"
+# TODO upgrade once syn trait issue is fixex
+bindgen = "0.72.1"
+bytemuck = "1.25.2"
+byteorder = "1.5.0"
+cc = "1.5.1"
+clap = { version = "4.6.7", features = ["derive"] }
+criterion = "0.8.2"
+decorum = { version = "0.4.0", default-features = false, features = ["std"] }
+image = { version = "0.25.10", default-features = false, features = ["png"] }
+indexmap = "2.14.2"
+internal-iterator = "0.2.3"
+itertools = "0.15.0"
+lazy_static = "1.5.0"
+ndarray = "0.17.2"
+num-traits = "0.2.19"
+numpy = "0.29.0"
+palette = { version = "0.7.7", default-features = false, features = ["std"] }
+prost = "0.14.4"
+prost-build = "0.14.4"
+pyo3 = "0.29.2"
+rand = "0.10.3"
+rand_distr = "0.6.0"
 unwrap-match = "0.1.0"

@@ -1,9 +1,9 @@
-use std::ops::Deref;
-
 use itertools::Itertools;
-use numpy::{PyArrayDyn, PyUntypedArray};
+use numpy::{PyArrayDescrMethods, PyArrayDyn, PyArrayMethods, PyUntypedArray, PyUntypedArrayMethods};
 use pyo3::exceptions::PyTypeError;
+use pyo3::types::PyModuleMethods;
 use pyo3::{exceptions::PyRuntimeError, prelude::*};
+use std::sync::Mutex;
 
 use kn_graph::dtype::{DBool, DTensor};
 use kn_graph::optimizer::optimize_graph;
@@ -12,7 +12,7 @@ use kn_graph::{graph::Graph, onnx::load_graph_from_onnx_bytes};
 use kn_runtime::{CudaDevice, Device, PreparedGraph};
 
 #[pymodule]
-fn kyanite(_py: Python, m: &PyModule) -> PyResult<()> {
+fn kyanite(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_class::<PyGraph>()?;
     m.add_class::<PyPrepared>()?;
 
@@ -26,7 +26,7 @@ struct PyGraph {
 
 #[pyclass(name = "Prepared")]
 struct PyPrepared {
-    inner: PreparedGraph,
+    inner: Mutex<PreparedGraph>,
 }
 
 #[pymethods]
@@ -45,7 +45,7 @@ impl PyGraph {
         }
     }
 
-    fn infer_batch_size(&self, inputs: Vec<&PyUntypedArray>) -> PyResult<Option<usize>> {
+    fn infer_batch_size<'py>(&self, inputs: Vec<Bound<'py, PyUntypedArray>>) -> PyResult<Option<usize>> {
         let expected = self.inner.input_shapes();
         let actual = inputs.iter().map(|a| ConcreteShape::new(a.shape().to_owned())).collect_vec();
 
@@ -63,25 +63,35 @@ impl PyGraph {
         })?;
 
         let inner = device.prepare(self.inner.clone(), batch_size);
-        Ok(PyPrepared { inner })
+        Ok(PyPrepared {
+            inner: Mutex::new(inner),
+        })
     }
 }
 
 #[pymethods]
 impl PyPrepared {
-    fn eval<'py>(&mut self, inputs: Vec<&PyUntypedArray>, py: Python<'py>) -> PyResult<Vec<&'py PyUntypedArray>> {
-        let inputs_dtensor: Vec<_> = inputs.into_iter().map(|t| array_to_tensor(py, t)).try_collect()?;
-        let outputs_dtensor = self.inner.eval(&inputs_dtensor);
-        let outputs = outputs_dtensor.into_iter().map(|t| tensor_to_array(py, t)).collect_vec();
+    fn eval<'py>(
+        &mut self,
+        inputs: Vec<Bound<'py, PyUntypedArray>>,
+        py: Python<'py>,
+    ) -> PyResult<Vec<Bound<'py, PyUntypedArray>>> {
+        let inputs_dtensor: Vec<_> = inputs.into_iter().map(|t| array_to_tensor(py, &t)).try_collect()?;
+        let mut inner = self.inner.lock().unwrap();
+        let outputs_dtensor = inner.eval(&inputs_dtensor);
+        let outputs = outputs_dtensor
+            .into_iter()
+            .map(|t| tensor_to_array(py, t))
+            .collect_vec();
         Ok(outputs)
     }
 }
 
-fn array_to_tensor(py: Python, array: &PyUntypedArray) -> Result<DTensor, PyErr> {
+fn array_to_tensor(py: Python, array: &Bound<'_, PyUntypedArray>) -> Result<DTensor, PyErr> {
     macro_rules! branch {
         ($ty:ident, $wrap: ident) => {
-            if array.dtype().is_equiv_to(numpy::dtype::<$ty>(py)) {
-                let array: &numpy::PyArrayDyn<$ty> = array.downcast().unwrap();
+            if array.dtype().is_equiv_to(&numpy::dtype::<$ty>(py)) {
+                let array = array.cast::<numpy::PyArrayDyn<$ty>>()?;
                 let view = unsafe { array.as_array() };
                 return Ok(DTensor::$wrap(view.into_owned().into_shared()));
             }
@@ -100,8 +110,8 @@ fn array_to_tensor(py: Python, array: &PyUntypedArray) -> Result<DTensor, PyErr>
     branch!(u64, U64);
 
     // bool needs slightly different code
-    if array.dtype().is_equiv_to(numpy::dtype::<bool>(py)) {
-        let array: &PyArrayDyn<bool> = array.downcast()?;
+    if array.dtype().is_equiv_to(&numpy::dtype::<bool>(py)) {
+        let array = array.cast::<PyArrayDyn<bool>>()?;
         let view = unsafe { array.as_array() };
         let owned = view.mapv(DBool);
         return Ok(DTensor::Bool(owned.into_shared()));
@@ -110,21 +120,21 @@ fn array_to_tensor(py: Python, array: &PyUntypedArray) -> Result<DTensor, PyErr>
     Err(PyTypeError::new_err(format!("Unsupported dtype {:?} for input tensor", array.dtype())))
 }
 
-fn tensor_to_array(py: Python<'_>, tensor: DTensor) -> &PyUntypedArray {
+fn tensor_to_array(py: Python, tensor: DTensor) -> Bound<PyUntypedArray> {
     match tensor {
-        DTensor::F32(tensor) => PyArrayDyn::from_array(py, &tensor).deref(),
-        DTensor::F64(tensor) => PyArrayDyn::from_array(py, &tensor).deref(),
-        DTensor::I8(tensor) => PyArrayDyn::from_array(py, &tensor).deref(),
-        DTensor::I16(tensor) => PyArrayDyn::from_array(py, &tensor).deref(),
-        DTensor::I32(tensor) => PyArrayDyn::from_array(py, &tensor).deref(),
-        DTensor::I64(tensor) => PyArrayDyn::from_array(py, &tensor).deref(),
-        DTensor::U8(tensor) => PyArrayDyn::from_array(py, &tensor).deref(),
-        DTensor::U16(tensor) => PyArrayDyn::from_array(py, &tensor).deref(),
-        DTensor::U32(tensor) => PyArrayDyn::from_array(py, &tensor).deref(),
-        DTensor::U64(tensor) => PyArrayDyn::from_array(py, &tensor).deref(),
+        DTensor::F32(tensor) => PyArrayDyn::from_array(py, &tensor).as_untyped().clone(),
+        DTensor::F64(tensor) => PyArrayDyn::from_array(py, &tensor).as_untyped().clone(),
+        DTensor::I8(tensor) => PyArrayDyn::from_array(py, &tensor).as_untyped().clone(),
+        DTensor::I16(tensor) => PyArrayDyn::from_array(py, &tensor).as_untyped().clone(),
+        DTensor::I32(tensor) => PyArrayDyn::from_array(py, &tensor).as_untyped().clone(),
+        DTensor::I64(tensor) => PyArrayDyn::from_array(py, &tensor).as_untyped().clone(),
+        DTensor::U8(tensor) => PyArrayDyn::from_array(py, &tensor).as_untyped().clone(),
+        DTensor::U16(tensor) => PyArrayDyn::from_array(py, &tensor).as_untyped().clone(),
+        DTensor::U32(tensor) => PyArrayDyn::from_array(py, &tensor).as_untyped().clone(),
+        DTensor::U64(tensor) => PyArrayDyn::from_array(py, &tensor).as_untyped().clone(),
         DTensor::Bool(tensor) => {
             let tensor = tensor.mapv(|b| b.0);
-            PyArrayDyn::from_array(py, &tensor).deref()
+            PyArrayDyn::from_array(py, &tensor).as_untyped().clone()
         }
     }
 }

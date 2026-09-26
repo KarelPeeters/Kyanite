@@ -1,6 +1,6 @@
 use decorum::Total;
 use itertools::Itertools;
-use rand::{Rng, SeedableRng};
+use rand::{Rng, RngExt, SeedableRng};
 use rand::rngs::StdRng;
 
 use kn_graph::dtype::{DTensor, DType};
@@ -1029,8 +1029,8 @@ fn complex_multiply(new_axis: bool) {
     graph.output(result);
 
     let mut rng = StdRng::seed_from_u64(0);
-    let input_a = Array::from_shape_simple_fn((batch, len * 2), || rng.gen());
-    let input_b = Array::from_shape_simple_fn((batch, len * 2), || rng.gen());
+    let input_a = Array::from_shape_simple_fn((batch, len * 2), || rng.random());
+    let input_b = Array::from_shape_simple_fn((batch, len * 2), || rng.random());
     let output = Array::from_shape_fn((batch, len * 2), |(bi, ni_split)| {
         let ni = ni_split / 2;
         let get_r = ni_split % 2 == 0;

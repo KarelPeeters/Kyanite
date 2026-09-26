@@ -7,7 +7,7 @@ use image::{ImageBuffer, Rgb, RgbImage};
 use itertools::Itertools;
 use ndarray::Axis;
 use rand::rngs::StdRng;
-use rand::{Rng, SeedableRng};
+use rand::{make_rng, RngExt, SeedableRng};
 use rand_distr::StandardNormal;
 
 use kn_graph::dtype::{DTensor, DType, Tensor};
@@ -69,11 +69,7 @@ fn main() -> std::io::Result<()> {
     let tokens_prompt_avoid = args.prompt_avoid.as_ref().map_or_else(Vec::new, |s| str_to_tokens(s));
     std::fs::create_dir_all(&args.output_folder)?;
 
-    let device = if args.cpu {
-        Device::Cpu
-    } else {
-        Device::best()
-    };
+    let device = if args.cpu { Device::Cpu } else { Device::best() };
     println!("  Using device {:?}", device);
 
     println!("Loading graphs");
@@ -126,7 +122,7 @@ fn main() -> std::io::Result<()> {
         let mut rng = if let Some(seed) = args.seed {
             StdRng::seed_from_u64(seed)
         } else {
-            StdRng::from_entropy()
+            make_rng()
         };
 
         Array::from_shape_simple_fn(latent_shape, || rng.sample::<f32, _>(StandardNormal))
@@ -226,7 +222,8 @@ fn latent_to_image(latent: &Tensor<f32>) -> RgbImage {
     let latent_image = latent
         .clone()
         .permuted_axes(IxDyn(&[0, 2, 1, 3]))
-        .reshape((1, 1, LATENT_SIZE, 4 * LATENT_SIZE))
+        .into_shape_with_order((1, 1, LATENT_SIZE, 4 * LATENT_SIZE))
+        .unwrap()
         .broadcast((1, 3, LATENT_SIZE, 4 * LATENT_SIZE))
         .unwrap()
         .to_owned()

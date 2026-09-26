@@ -179,6 +179,8 @@ pub struct CudnnHandle {
     stream: CudaStream,
 }
 
+unsafe impl Send for CudnnHandle {}
+
 impl Drop for CudnnHandle {
     fn drop(&mut self) {
         unsafe {

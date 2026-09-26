@@ -1,5 +1,5 @@
 use itertools::Itertools;
-use rand::Rng;
+use rand::{Rng, RngExt};
 
 use kn_graph::dtype::{DTensor, IntoDScalar};
 use kn_graph::ndarray::{ArcArray, Array1, Dimension, IntoDimension};
@@ -16,12 +16,16 @@ pub fn manual_tensor<T: IntoDScalar, I: IntoDimension>(shape: I, data: Vec<T>) -
 
 pub fn linspace_tensor<I: IntoDimension + Copy>(shape: I) -> DTensor {
     let size = shape.into_dimension().size();
-    let result = ArcArray::linspace(-1.0, 1.0, size).reshape(shape);
-    DTensor::F32(result.into_dyn())
+    let result = ArcArray::linspace(-1.0, 1.0, size)
+        .to_shape(shape)
+        .unwrap()
+        .into_shared()
+        .into_dyn();
+    DTensor::F32(result)
 }
 
 pub fn rng_vec(len: usize, rng: &mut impl Rng) -> Vec<f32> {
-    (0..len).map(|_| rng.gen()).collect_vec()
+    (0..len).map(|_| rng.random()).collect_vec()
 }
 
 pub fn range_vec(len: usize) -> Vec<f32> {

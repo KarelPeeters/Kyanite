@@ -4,8 +4,7 @@ use std::num::FpCategory;
 use std::ops::Deref;
 
 use bytemuck::NoUninit;
-use decorum::cmp::FloatEq;
-use decorum::hash::FloatHash;
+use decorum::Total;
 use itertools::zip_eq;
 use ndarray::{ArcArray, IntoDimension, IxDyn, LinalgScalar};
 
@@ -547,12 +546,16 @@ impl DTensor {
     }
 
     pub fn reshape<E: IntoDimension>(&self, shape: E) -> DTensor {
-        map_dtensor!(self, |inner| inner.reshape(shape).into_dyn())
+        map_dtensor!(self, |inner| inner.to_shape(shape).unwrap().into_shared().into_dyn())
     }
 
     pub fn single(&self) -> Option<DScalar> {
         if self.len() == 1 {
-            Some(dispatch_dtensor!(self, |_T, _f, inner| inner.iter().next().unwrap().to_dscalar()))
+            Some(dispatch_dtensor!(self, |_T, _f, inner| inner
+                .iter()
+                .next()
+                .unwrap()
+                .to_dscalar()))
         } else {
             None
         }
@@ -598,8 +601,12 @@ impl PartialEq for DTensor {
 
         match (self, other) {
             // proper float compare
-            (DTensor::F32(a), DTensor::F32(b)) => zip_eq(a.iter(), b.iter()).all(|(a, b)| a.float_eq(b)),
-            (DTensor::F64(a), DTensor::F64(b)) => zip_eq(a.iter(), b.iter()).all(|(a, b)| a.float_eq(b)),
+            (DTensor::F32(a), DTensor::F32(b)) => {
+                zip_eq(a.iter(), b.iter()).all(|(&a, &b)| Total::new(a) == Total::new(b))
+            }
+            (DTensor::F64(a), DTensor::F64(b)) => {
+                zip_eq(a.iter(), b.iter()).all(|(&a, &b)| Total::new(a) == Total::new(b))
+            }
 
             // ints and bools can be compared like normal
             (DTensor::I8(a), DTensor::I8(b)) => a == b,
@@ -629,8 +636,8 @@ impl Hash for DTensor {
         self.dtype().hash(state);
 
         match self {
-            DTensor::F32(tensor) => tensor.iter().take(N).for_each(|x| x.float_hash(state)),
-            DTensor::F64(tensor) => tensor.iter().take(N).for_each(|x| x.float_hash(state)),
+            DTensor::F32(tensor) => tensor.iter().take(N).for_each(|&x| Total::new(x).hash(state)),
+            DTensor::F64(tensor) => tensor.iter().take(N).for_each(|&x| Total::new(x).hash(state)),
             DTensor::I8(tensor) => tensor.iter().take(N).for_each(|x| x.hash(state)),
             DTensor::I16(tensor) => tensor.iter().take(N).for_each(|x| x.hash(state)),
             DTensor::I32(tensor) => tensor.iter().take(N).for_each(|x| x.hash(state)),
@@ -654,7 +661,7 @@ impl Deref for T32 {
 
 impl PartialEq<Self> for T32 {
     fn eq(&self, other: &Self) -> bool {
-        self.0.float_eq(&other.0)
+        Total::new(self.0) == Total::new(other.0)
     }
 }
 
@@ -662,7 +669,7 @@ impl Eq for T32 {}
 
 impl Hash for T32 {
     fn hash<H: Hasher>(&self, state: &mut H) {
-        self.0.float_hash(state)
+        Total::new(self.0).hash(state)
     }
 }
 
@@ -676,7 +683,7 @@ impl Deref for T64 {
 
 impl PartialEq<Self> for T64 {
     fn eq(&self, other: &Self) -> bool {
-        self.0.float_eq(&other.0)
+        Total::new(self.0) == Total::new(other.0)
     }
 }
 
@@ -684,7 +691,7 @@ impl Eq for T64 {}
 
 impl Hash for T64 {
     fn hash<H: Hasher>(&self, state: &mut H) {
-        self.0.float_hash(state)
+        Total::new(self.0).hash(state)
     }
 }
 
